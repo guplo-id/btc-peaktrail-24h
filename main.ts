@@ -52,6 +52,12 @@ const EMA_SPAN = 120;
 const MIN_CLOSES_FOR_REENTRY = 130;
 const MAX_SLIPPAGE_BPS = 10000;
 
+/** A close is only usable if it is a positive price; anything else is a
+ * malformed bar and is treated as no bar at all (no trade, no history). */
+function validClose(close: bigint): boolean {
+  return close > 0n;
+}
+
 // Trailing-stop state, all in the bar's raw integer price units.
 let peak = 0n; // highest close since the current entry (0 = no entry yet)
 let everHeld = false; // a position has been observed at least once
@@ -65,11 +71,11 @@ await runBars({
       // Warm-up bars build history but never trade. Fall through to the
       // history update below, then return no orders.
       const warmClose = state.close(SYMBOL);
-      if (warmClose !== null) recordClose(state, warmClose);
+      if (warmClose !== null && validClose(warmClose)) recordClose(state, warmClose);
       return [];
     }
     const close = state.close(SYMBOL);
-    if (close === null) return []; // no bar for CBBTC this minute
+    if (close === null || !validClose(close)) return []; // no (or malformed) bar for CBBTC this minute
     recordClose(state, close);
 
     const pos = state.positions.get(SYMBOL);
